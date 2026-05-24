@@ -1,4 +1,5 @@
 use crate::player::Direction;
+use macroquad::audio::*;
 use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 
@@ -10,6 +11,7 @@ use crate::{
     grid::{is_barrel_at_tile, is_wall_at_tile, world_to_tile},
     player::{Player, PlayerSprites},
     powerup::{Powerup, PowerupKind, PowerupSprites},
+    sounds::GameSounds,
     wall::Wall,
 };
 
@@ -36,6 +38,7 @@ pub struct Game {
     // ui
     fps_display: i32,
     fps_timer: f32,
+    sounds: GameSounds,
 }
 
 impl Game {
@@ -46,6 +49,7 @@ impl Game {
         wall_texture: Texture2D,
         ground_texture: Texture2D,
         powerup_textures: PowerupSprites,
+        sounds: GameSounds,
     ) -> Self {
         let player = Player::new(TILE_SIZE + 2.0, TILE_SIZE + 2.0);
         let mut walls = Vec::new();
@@ -81,6 +85,7 @@ impl Game {
             powerup_textures,
             fps_display: get_fps(),
             fps_timer: 0.0,
+            sounds,
         }
     }
 
@@ -88,6 +93,10 @@ impl Game {
         let delta = get_frame_time();
 
         self.player.update(&self.walls, &self.barrels);
+        if self.player.should_play_footstep() {
+            self.play_random_footstep();
+        }
+
         self.handle_bomb_kick();
         self.update_bomb_movement();
         self.handle_bomb_placement();
@@ -195,6 +204,8 @@ impl Game {
                 .any(|bomb| bomb.tile_x == tile_x && bomb.tile_y == tile_y);
 
             if !bomb_already_exists && self.bombs.len() < self.player.max_bombs {
+                play_sound_once(&self.sounds.bomb_placement);
+
                 self.bombs.push(Bomb::new(
                     tile_x,
                     tile_y,
@@ -351,6 +362,7 @@ impl Game {
                 }
 
                 spawned_explosions.push(Explosion::new(affected_tiles, EXPLOSION_LIFETIME));
+                play_sound_once(&self.sounds.bomb_explosion);
             }
         }
 
@@ -396,6 +408,8 @@ impl Game {
 
         if let Some(kind) = powerup_picked_up {
             self.player.get_powerup(kind);
+
+            play_sound_once(&self.sounds.pickup);
 
             self.powerups
                 .retain(|powerup| !self.player.rect().overlaps(&powerup.rect()));
@@ -463,6 +477,24 @@ impl Game {
 
             self.powerups.push(Powerup::new(kind, tile_x, tile_y));
         }
+    }
+
+    fn play_random_footstep(&self) {
+        let sound = match gen_range(0, 4) {
+            0 => &self.sounds.step1,
+            1 => &self.sounds.step2,
+            2 => &self.sounds.step3,
+            3 => &self.sounds.step4,
+            _ => unreachable!(),
+        };
+
+        play_sound(
+            sound,
+            PlaySoundParams {
+                looped: false,
+                volume: 0.25,
+            },
+        );
     }
 }
 

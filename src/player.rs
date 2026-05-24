@@ -44,6 +44,9 @@ pub struct Player {
     // runtime state
     pub alive: bool,
     pub animation_timer: f32,
+    // audio
+    pub footstep_timer: f32,
+    pub footstep_interval: f32,
 }
 
 impl Player {
@@ -61,6 +64,8 @@ impl Player {
             facing: Direction::Down,
             moving: false,
             animation_timer: 0.0,
+            footstep_timer: 0.0,
+            footstep_interval: 0.22,
         }
     }
 
@@ -166,6 +171,27 @@ impl Player {
             PowerupKind::Speed => self.speed = self.speed + 50.0,
             PowerupKind::BombKick => self.can_kick_bombs = true,
         }
+    }
+
+    pub fn should_play_footstep(&mut self) -> bool {
+        if !self.moving {
+            self.footstep_timer = 0.0;
+            return false;
+        }
+
+        let delta = get_frame_time();
+
+        self.footstep_timer -= delta;
+
+        if self.footstep_timer <= 0.0 {
+            let base_speed = 200.0;
+            let speed_factor = base_speed / self.speed;
+
+            self.footstep_timer = self.footstep_interval * speed_factor;
+            return true;
+        }
+
+        false
     }
 
     pub fn draw(&self, sprites: &PlayerSprites) {

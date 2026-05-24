@@ -1,3 +1,4 @@
+use macroquad::audio::*;
 use macroquad::prelude::*;
 
 mod barrel;
@@ -7,9 +8,10 @@ mod game;
 mod grid;
 mod player;
 mod powerup;
+mod sounds;
 mod wall;
 
-use crate::{game::Game, player::PlayerSprites, powerup::PowerupSprites};
+use crate::{game::Game, player::PlayerSprites, powerup::PowerupSprites, sounds::GameSounds};
 
 pub const TILE_SIZE: f32 = 48.0;
 pub const GRID_WIDTH: i32 = 15;
@@ -85,6 +87,31 @@ async fn main() {
     let ground_texture = load_texture("assets/ground_04.png").await.unwrap();
     ground_texture.set_filter(FilterMode::Nearest);
 
+    let sounds = GameSounds {
+        bomb_explosion: load_sound("assets/audio/bomb_explosion_000.ogg")
+            .await
+            .unwrap(),
+        bomb_placement: load_sound("assets/audio/bomb_placement_000.ogg")
+            .await
+            .unwrap(),
+        pickup: load_sound("assets/audio/powerup_pickup_000.ogg")
+            .await
+            .unwrap(),
+
+        step1: load_sound("assets/audio/footstep_concrete_000.ogg")
+            .await
+            .unwrap(),
+        step2: load_sound("assets/audio/footstep_concrete_001.ogg")
+            .await
+            .unwrap(),
+        step3: load_sound("assets/audio/footstep_concrete_002.ogg")
+            .await
+            .unwrap(),
+        step4: load_sound("assets/audio/footstep_concrete_003.ogg")
+            .await
+            .unwrap(),
+    };
+
     let mut game = Game::new(
         player_textures,
         bomb_texture,
@@ -92,6 +119,7 @@ async fn main() {
         wall_texture,
         ground_texture,
         powerup_textures,
+        sounds,
     );
 
     loop {
