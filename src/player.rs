@@ -74,6 +74,10 @@ impl Player {
     }
 
     pub fn update(&mut self, walls: &[Wall], barrels: &[Barrel]) {
+        if !self.alive {
+            return;
+        }
+
         let delta = get_frame_time();
         let mut new_x = self.position.x;
         let mut new_y = self.position.y;
@@ -162,6 +166,11 @@ impl Player {
     pub fn damage(&mut self, invunarability_timer: f32) {
         self.health = self.health - 1;
         self.invunarability_timer = invunarability_timer;
+
+        if self.health <= 0 {
+            self.health = 0;
+            self.alive = false;
+        }
     }
 
     pub fn get_powerup(&mut self, powerup_kind: PowerupKind) {

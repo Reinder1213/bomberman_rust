@@ -20,6 +20,12 @@ const EXPLOSION_LIFETIME: f32 = 1.0;
 const INVULNERABILITY_TIMER: f32 = 2.0;
 const BOMB_MOVE_STEP_TIME: f32 = 0.15;
 
+enum GameState {
+    Menu,
+    Playing,
+    GameOver,
+}
+
 pub struct Game {
     // game logic
     player: Player,
@@ -39,6 +45,7 @@ pub struct Game {
     fps_display: i32,
     fps_timer: f32,
     sounds: GameSounds,
+    state: GameState,
 }
 
 impl Game {
@@ -52,23 +59,7 @@ impl Game {
         sounds: GameSounds,
     ) -> Self {
         let player = Player::new(TILE_SIZE + 2.0, TILE_SIZE + 2.0);
-        let mut walls = Vec::new();
-        let mut barrels = Vec::new();
-
-        for y in 0..GRID_HEIGHT {
-            for x in 0..GRID_WIDTH {
-                if is_border_wall_tile(x, y) || is_inner_wall_tile(x, y) {
-                    let world_x = x as f32 * TILE_SIZE;
-                    let world_y = y as f32 * TILE_SIZE;
-
-                    walls.push(Wall::new(world_x, world_y));
-                } else if is_spawn_safe_tile(x, y) {
-                    // empty spaces
-                } else {
-                    barrels.push(Barrel::new(x, y));
-                }
-            }
-        }
+        let (walls, barrels) = generate_level();
 
         Self {
             player,
@@ -86,10 +77,22 @@ impl Game {
             fps_display: get_fps(),
             fps_timer: 0.0,
             sounds,
+            state: GameState::Menu,
         }
     }
 
+    //---- UPDATE LOGIC ----//
+
     pub fn update(&mut self) {
+        // devide between gamestates
+        match self.state {
+            GameState::Menu => self.update_menu(),
+            GameState::Playing => self.update_playing(),
+            GameState::GameOver => self.update_game_over(),
+        }
+    }
+
+    fn update_playing(&mut self) {
         let delta = get_frame_time();
 
         self.player.update(&self.walls, &self.barrels);
@@ -112,9 +115,36 @@ impl Game {
             self.fps_display = get_fps();
             self.fps_timer = 0.25;
         }
+
+        if !self.player.alive {
+            self.state = GameState::GameOver;
+        }
     }
 
+    fn update_menu(&mut self) {
+        if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
+            self.state = GameState::Playing;
+        }
+    }
+
+    fn update_game_over(&mut self) {
+        if is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
+            self.reset_game();
+            self.state = GameState::Playing;
+        }
+    }
+
+    //---- DRAW LOGIC ----//
+
     pub fn draw(&self) {
+        match self.state {
+            GameState::Menu => self.draw_menu(),
+            GameState::Playing => self.draw_playing(),
+            GameState::GameOver => self.draw_game_over(),
+        }
+    }
+
+    pub fn draw_playing(&self) {
         self.draw_grid();
 
         for wall in &self.walls {
@@ -167,6 +197,41 @@ impl Game {
             30.0,
             WHITE,
         );
+    }
+
+    fn draw_menu(&self) {
+        clear_background(BLACK);
+
+        draw_text("BOMBER RUST", 220.0, 180.0, 60.0, WHITE);
+        draw_text("Press ENTER to start", 240.0, 260.0, 32.0, GRAY);
+    }
+
+    fn draw_game_over(&self) {
+        self.draw_playing();
+
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.0, 0.0, 0.0, 0.65),
+        );
+
+        draw_text("GAME OVER", 240.0, 220.0, 60.0, RED);
+        draw_text("Press ENTER to restart", 220.0, 300.0, 32.0, WHITE);
+    }
+
+    fn reset_game(&mut self) {
+        self.player = Player::new(TILE_SIZE + 2.0, TILE_SIZE + 2.0);
+
+        self.bombs.clear();
+        self.explosions.clear();
+        self.powerups.clear();
+
+        let (walls, barrels) = generate_level();
+
+        self.walls = walls;
+        self.barrels = barrels;
     }
 
     fn draw_grid(&self) {
@@ -524,4 +589,23 @@ fn direction_offset(direction: Direction) -> (i32, i32) {
         Direction::Left => (-1, 0),
         Direction::Right => (1, 0),
     }
+}
+
+fn generate_level() -> (Vec<Wall>, Vec<Barrel>) {
+    let mut walls = Vec::new();
+    let mut barrels = Vec::new();
+
+    for y in 0..GRID_HEIGHT {
+        for x in 0..GRID_WIDTH {
+            if is_border_wall_tile(x, y) || is_inner_wall_tile(x, y) {
+                walls.push(Wall::new(x as f32 * TILE_SIZE, y as f32 * TILE_SIZE));
+            } else if is_spawn_safe_tile(x, y) {
+                // empty
+            } else {
+                barrels.push(Barrel::new(x, y));
+            }
+        }
+    }
+
+    (walls, barrels)
 }
